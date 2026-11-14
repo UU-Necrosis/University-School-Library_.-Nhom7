@@ -974,4 +974,3 @@ Trước khi tiến hành viết code backend và chạy migration database, đ�
 ---
 
 *Tài liệu này là căn cứ kỹ thuật chính thức được phê duyệt để đội ngũ Frontend, Backend và QA/Kiểm thử triển khai đồng bộ các phân hệ tiếp theo.*
-
