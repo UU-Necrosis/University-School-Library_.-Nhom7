@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -44,6 +46,38 @@ export class AdminController {
     return {
       statusCode: 200,
       data: loans,
+    };
+  }
+
+  @Post('circulation/checkout')
+  async checkout(
+    @Body()
+    dto: {
+      reservationCode?: string;
+      copyBarcode?: string;
+      userCode?: string;
+    },
+  ) {
+    const result = await this.adminService.checkout(dto);
+    return {
+      statusCode: 201,
+      ...result,
+    };
+  }
+
+  @Post('circulation/return')
+  async returnLoan(
+    @Body()
+    dto: {
+      loanId?: string;
+      loanCode?: string;
+      barcode?: string;
+    },
+  ) {
+    const result = await this.adminService.returnLoan(dto);
+    return {
+      statusCode: 200,
+      ...result,
     };
   }
 }

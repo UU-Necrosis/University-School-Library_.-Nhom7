@@ -305,3 +305,40 @@ export async function getAdminLoansApi(params?: { status?: string; overdue?: boo
   return request(`/admin/loans${qs}`);
 }
 
+export async function adminCheckoutApi(dto: {
+  reservationCode?: string;
+  copyBarcode?: string;
+  userCode?: string;
+}): Promise<{
+  statusCode: number;
+  message: string;
+  loan: any;
+  reservationCode: string;
+}> {
+  return request('/admin/circulation/checkout', {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+export async function adminReturnApi(dto: {
+  loanId?: string;
+  loanCode?: string;
+  barcode?: string;
+}): Promise<{
+  statusCode: number;
+  message: string;
+  loan: any;
+  isOverdue: boolean;
+  daysOverdue: number;
+  fineAmount: number;
+  fineId?: string;
+  nextPatron?: any;
+}> {
+  return request('/admin/circulation/return', {
+    method: 'POST',
+    body: JSON.stringify(dto),
+  });
+}
+
+
