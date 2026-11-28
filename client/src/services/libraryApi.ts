@@ -273,3 +273,35 @@ export async function renewLoanApi(id: string): Promise<{ data: LoanDto }> {
 export async function getMyFinesApi(): Promise<{ data: FinesResponseDto }> {
   return request('/fines/my');
 }
+
+// ----------------------------------------------------
+// ADMIN & THỦ THƯ
+// ----------------------------------------------------
+export interface AdminStatsDto {
+  totalBooks: number;
+  totalCopies: number;
+  availableCopies: number;
+  borrowedCopies: number;
+  reservedCopies: number;
+  pendingReservations: number;
+  totalUnpaidFines: number;
+  overdueLoansCount: number;
+}
+
+export async function getAdminStatsApi(): Promise<{ data: AdminStatsDto }> {
+  return request('/admin/stats');
+}
+
+export async function getAdminReservationsApi(status?: string): Promise<{ data: any[] }> {
+  const qs = status ? `?status=${status}` : '';
+  return request(`/admin/reservations${qs}`);
+}
+
+export async function getAdminLoansApi(params?: { status?: string; overdue?: boolean }): Promise<{ data: any[] }> {
+  const query = new URLSearchParams();
+  if (params?.status) query.set('status', params.status);
+  if (params?.overdue) query.set('overdue', 'true');
+  const qs = query.toString() ? `?${query.toString()}` : '';
+  return request(`/admin/loans${qs}`);
+}
+
