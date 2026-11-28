@@ -93,8 +93,8 @@ Căn cứ cấu hình tại [`server/src/main.ts`](../server/src/main.ts) và [`
 | **2. Users & Patrons** | `GET` | `/api/users` | Danh sách bạn đọc, tìm kiếm theo MSSV/tên | `ADMIN`, `LIBRARIAN` | *Đề xuất mới* | `modules/users/users.controller.ts` |
 | **2. Users & Patrons** | `GET` | `/api/users/:id` | Chi tiết độc giả, công nợ và lịch sử mượn | `ADMIN`, `LIBRARIAN` | *Đề xuất mới* | `modules/users/users.controller.ts` |
 | **2. Users & Patrons** | `PUT` | `/api/users/:id/role` | Cập nhật vai trò RBAC & trạng thái khóa | `ADMIN` | *Đề xuất mới* | `modules/users/users.controller.ts` |
-| **3. Catalog & Books** | `GET` | `/api/books` | Tra cứu OPAC, tìm kiếm sách & lọc theo ngành | Public | *Đề xuất mới* | `modules/books/books.controller.ts` |
-| **3. Catalog & Books** | `GET` | `/api/books/:id` | Chi tiết đầu sách, mục lục & danh sách bản sao | Public | *Đề xuất mới* | `modules/books/books.controller.ts` |
+| **3. Catalog & Books** | `GET` | `/api/books` | Tra cứu OPAC, tìm kiếm sách & lọc theo ngành | Public | **ĐÃ TRIỂN KHAI (Task 2)** | [`books.controller.ts:11`](../server/src/modules/books/books.controller.ts#L11) |
+| **3. Catalog & Books** | `GET` | `/api/books/:id` | Chi tiết đầu sách, mục lục & danh sách bản sao (tra theo id/slug) | Public | **ĐÃ TRIỂN KHAI (Task 2)** | [`books.controller.ts:22`](../server/src/modules/books/books.controller.ts#L22) |
 | **3. Catalog & Books** | `POST` | `/api/books` | Thêm mới đầu sách, biên mục DDC & ISBN | `ADMIN`, `LIBRARIAN` | *Đề xuất mới* | `modules/books/books.controller.ts` |
 | **3. Catalog & Books** | `PUT` | `/api/books/:id` | Sửa thông tin ấn phẩm biên mục | `ADMIN`, `LIBRARIAN` | *Đề xuất mới* | `modules/books/books.controller.ts` |
 | **3. Catalog & Books** | `DELETE` | `/api/books/:id` | Xóa đầu sách (khi chưa có giao dịch lưu thông) | `ADMIN` | *Đề xuất mới* | `modules/books/books.controller.ts` |
@@ -107,18 +107,17 @@ Căn cứ cấu hình tại [`server/src/main.ts`](../server/src/main.ts) và [`
 | **4. Book Copies** | `GET` | `/api/copies/barcode/:barcode` | Quét Barcode/RFID kiểm tra bản sao tại quầy | `STAFF`, `LIBRARIAN`, `ADMIN` | *Đề xuất mới* | `modules/copies/copies.controller.ts` |
 | **4. Book Copies** | `PUT` | `/api/copies/:id/status` | Chuyển trạng thái bản sao (Mất, Hỏng, Bảo quản) | `STAFF`, `LIBRARIAN`, `ADMIN` | *Đề xuất mới* | `modules/copies/copies.controller.ts` |
 | **4. Book Copies** | `POST` | `/api/inventory/audit-batch` | Quét kiểm kê kho đối soát hàng loạt bản sao | `STAFF`, `LIBRARIAN`, `ADMIN` | *Đề xuất mới* | `modules/inventory/inventory.controller.ts` |
-| **5. Circulation** | `GET` | `/api/circulation/loans/my-active` | Danh sách tài liệu bạn đọc đang mượn | Bearer Token | *Đề xuất mới* | `modules/circulation/circulation.controller.ts` |
-| **5. Circulation** | `GET` | `/api/circulation/loans/my-history` | Lịch sử mượn trả tài liệu của bạn đọc | Bearer Token | *Đề xuất mới* | `modules/circulation/circulation.controller.ts` |
+| **5. Circulation** | `GET` | `/api/loans/my` | Danh sách tài liệu bạn đọc đang mượn & lịch sử | Bearer Token | **ĐÃ TRIỂN KHAI (Task 2)** | [`loans.controller.ts:19`](../server/src/modules/loans/loans.controller.ts#L19) |
+| **5. Circulation** | `POST` | `/api/loans/:id/renew` | Gia hạn thời gian mượn sách (+7 ngày) | Bearer Token | **ĐÃ TRIỂN KHAI (Task 2)** | [`loans.controller.ts:32`](../server/src/modules/loans/loans.controller.ts#L32) |
 | **5. Circulation** | `POST` | `/api/circulation/checkout` | Quét thẻ & sách tạo phiếu mượn tại quầy | `STAFF`, `LIBRARIAN` | *Đề xuất mới* | `modules/circulation/circulation.controller.ts` |
 | **5. Circulation** | `POST` | `/api/circulation/checkin` | Quét nhận trả sách, tự động chốt phạt quá hạn | `STAFF`, `LIBRARIAN` | *Đề xuất mới* | `modules/circulation/circulation.controller.ts` |
-| **5. Circulation** | `POST` | `/api/circulation/loans/:id/renew` | Gia hạn thời gian mượn sách (Online/Quầy) | Bearer Token | *Đề xuất mới* | `modules/circulation/circulation.controller.ts` |
 | **5. Circulation** | `GET` | `/api/circulation/loans/overdue` | Quét danh sách tài liệu đang quá hạn trả | `STAFF`, `LIBRARIAN`, `ADMIN` | *Đề xuất mới* | `modules/circulation/circulation.controller.ts` |
-| **6. Reservations** | `GET` | `/api/reservations/my-reservations` | Danh sách sách đang đặt trước & thứ tự hàng đợi | Bearer Token | *Đề xuất mới* | `modules/reservations/reservations.controller.ts` |
-| **6. Reservations** | `POST` | `/api/reservations` | Đăng ký hàng đợi FIFO đặt trước khi hết sách | Bearer Token | *Đề xuất mới* | `modules/reservations/reservations.controller.ts` |
-| **6. Reservations** | `DELETE` | `/api/reservations/:id` | Hủy yêu cầu đặt trước sách | Bearer Token | *Đề xuất mới* | `modules/reservations/reservations.controller.ts` |
+| **6. Reservations** | `GET` | `/api/reservations/my` | Danh sách phiếu đặt giữ chỗ 48h & hàng đợi | Bearer Token | **ĐÃ TRIỂN KHAI (Task 2)** | [`reservations.controller.ts:34`](../server/src/modules/reservations/reservations.controller.ts#L34) |
+| **6. Reservations** | `POST` | `/api/reservations` | Đặt giữ chỗ 48h (còn sách) hoặc hàng đợi WAITLIST | Bearer Token | **ĐÃ TRIỂN KHAI (Task 2)** | [`reservations.controller.ts:20`](../server/src/modules/reservations/reservations.controller.ts#L20) |
+| **6. Reservations** | `PATCH` | `/api/reservations/:id/cancel` | Hủy phiếu đặt trước & giải phóng bản sao trên kệ | Bearer Token | **ĐÃ TRIỂN KHAI (Task 2)** | [`reservations.controller.ts:45`](../server/src/modules/reservations/reservations.controller.ts#L45) |
 | **6. Reservations** | `GET` | `/api/reservations/queue/:bookId` | Xem hàng đợi FIFO ưu tiên giữ chỗ của đầu sách | `STAFF`, `LIBRARIAN` | *Đề xuất mới* | `modules/reservations/reservations.controller.ts` |
 | **6. Reservations** | `POST` | `/api/reservations/:id/fulfill` | Xác nhận độc giả nhận tài liệu tại quầy giữ chỗ | `STAFF`, `LIBRARIAN` | *Đề xuất mới* | `modules/reservations/reservations.controller.ts` |
-| **7. Fines & Pay** | `GET` | `/api/fines/my-fines` | Xem danh sách khoản phạt quá hạn cá nhân | Bearer Token | *Đề xuất mới* | `modules/fines/fines.controller.ts` |
+| **7. Fines & Pay** | `GET` | `/api/fines/my` | Xem danh sách khoản phạt & tổng công nợ chưa trả | Bearer Token | **ĐÃ TRIỂN KHAI (Task 2)** | [`fines.controller.ts:13`](../server/src/modules/fines/fines.controller.ts#L13) |
 | **7. Fines & Pay** | `GET` | `/api/fines` | Tra cứu toàn bộ phiếu phạt trong thư viện | `STAFF`, `LIBRARIAN`, `ADMIN` | *Đề xuất mới* | `modules/fines/fines.controller.ts` |
 | **7. Fines & Pay** | `POST` | `/api/fines` | Lập phiếu phạt hư hỏng / làm mất tài liệu | `STAFF`, `LIBRARIAN` | *Đề xuất mới* | `modules/fines/fines.controller.ts` |
 | **7. Fines & Pay** | `POST` | `/api/payments/create-intent` | Khởi tạo giao dịch thanh toán online (VNPAY/QR) | Bearer Token | *Đề xuất mới* | `modules/payments/payments.controller.ts` |

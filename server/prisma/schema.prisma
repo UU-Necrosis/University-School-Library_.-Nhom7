@@ -15,6 +15,38 @@ enum Role {
   ADMIN
 }
 
+enum BookCopyStatus {
+  AVAILABLE
+  RESERVED
+  BORROWED
+  LOST
+  DAMAGED
+}
+
+enum ReservationType {
+  HOLD_PICKUP
+  WAITLIST
+}
+
+enum ReservationStatus {
+  PENDING
+  READY
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+}
+
+enum FineStatus {
+  UNPAID
+  PAID
+}
+
 model User {
   id        String   @id @default(uuid())
   email     String   @unique
@@ -26,5 +58,101 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  reservations Reservation[]
+  loans        Loan[]
+  fines        Fine[]
+
   @@map("users")
+}
+
+model Book {
+  id           String   @id @default(uuid())
+  slug         String   @unique
+  title        String
+  author       String
+  category     String
+  categorySlug String   @map("category_slug")
+  ddcCode      String?  @map("ddc_code")
+  isbn         String?
+  publisher    String?
+  publishYear  Int?     @map("publish_year")
+  description  String?  @db.Text
+  coverUrl     String?  @map("cover_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  copies       BookCopy[]
+  reservations Reservation[]
+
+  @@map("books")
+}
+
+model BookCopy {
+  id            String         @id @default(uuid())
+  bookId        String         @map("book_id")
+  barcode       String         @unique
+  shelfLocation String?        @map("shelf_location")
+  status        BookCopyStatus @default(AVAILABLE)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  book         Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  reservations Reservation[]
+  loans        Loan[]
+
+  @@map("book_copies")
+}
+
+model Reservation {
+  id        String            @id @default(uuid())
+  code      String            @unique
+  userId    String            @map("user_id")
+  bookId    String            @map("book_id")
+  copyId    String?           @map("copy_id")
+  type      ReservationType   @default(HOLD_PICKUP)
+  status    ReservationStatus @default(PENDING)
+  expiresAt DateTime?         @map("expires_at")
+  createdAt DateTime          @default(now()) @map("created_at")
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  copy BookCopy? @relation(fields: [copyId], references: [id], onDelete: SetNull)
+
+  @@map("reservations")
+}
+
+model Loan {
+  id         String     @id @default(uuid())
+  code       String     @unique
+  userId     String     @map("user_id")
+  copyId     String     @map("copy_id")
+  borrowedAt DateTime   @default(now()) @map("borrowed_at")
+  dueDate    DateTime   @map("due_date")
+  returnedAt DateTime?  @map("returned_at")
+  renewCount Int        @default(0) @map("renew_count")
+  status     LoanStatus @default(ACTIVE)
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  user  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  copy  BookCopy @relation(fields: [copyId], references: [id], onDelete: Restrict)
+  fines Fine[]
+
+  @@map("loans")
+}
+
+model Fine {
+  id        String     @id @default(uuid())
+  userId    String     @map("user_id")
+  loanId    String?    @map("loan_id")
+  reason    String
+  amount    Int
+  status    FineStatus @default(UNPAID)
+  paidAt    DateTime?  @map("paid_at")
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  loan Loan? @relation(fields: [loanId], references: [id], onDelete: SetNull)
+
+  @@map("fines")
 }
