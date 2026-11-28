@@ -6,355 +6,284 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Breadcrumb } from "@/components/ui";
-import { BookItem } from "@/types/library";
-import { CATALOG_BOOKS } from "@/data/catalog";
+import { getBooksApi, createReservationApi, BookDto, ReservationDto } from "@/services/libraryApi";
+import { useAuth } from "@/context/AuthContext";
+import { ReservationSuccessModal } from "@/components/ui/ReservationSuccessModal";
+import { CheckCircle2, AlertCircle, Loader2, BookOpen, Clock, Users } from "lucide-react";
 
 function ReserveContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const preselectedBookId = searchParams.get("bookId");
+  const { authStatus } = useAuth();
+  const preselectedBookId = searchParams?.get("bookId");
 
+  const [books, setBooks] = useState<BookDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterType, setFilterType] = useState<"all" | "out_of_stock" | "available">("all");
-  const [selectedBook, setSelectedBook] = useState<(BookItem & { categoryName: string }) | null>(null);
-  const [campus, setCampus] = useState("Cơ sở 1 (Khuôn viên Trung tâm)");
-  const [notes, setNotes] = useState("");
+  const [selectedBook, setSelectedBook] = useState<BookDto | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [successReservation, setSuccessReservation] = useState<ReservationDto | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
   useEffect(() => {
-    if (preselectedBookId) {
-      const found = CATALOG_BOOKS.find((b) => b.id === preselectedBookId);
-      if (found) {
-        setSelectedBook(found);
-        setModalOpen(true);
+    const fetchBooks = async () => {
+      try {
+        setLoading(true);
+        const res = await getBooksApi();
+        setBooks(res.data || []);
+
+        if (preselectedBookId && res.data) {
+          const found = res.data.find(
+            (b) => b.id === preselectedBookId || b.slug === preselectedBookId
+          );
+          if (found) {
+            setSelectedBook(found);
+            setModalOpen(true);
+          }
+        }
+      } catch (err: any) {
+        console.error("Lỗi khi tải danh sách sách:", err);
+      } finally {
+        setLoading(false);
       }
-    }
+    };
+
+    fetchBooks();
   }, [preselectedBookId]);
 
-  const filteredBooks = CATALOG_BOOKS.filter((b) => {
+  const filteredBooks = books.filter((b) => {
     const matchSearch =
       b.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       b.author.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (b.callNumber && b.callNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      b.categoryName.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchType =
-      filterType === "all"
-        ? true
-        : filterType === "out_of_stock"
-        ? !b.available
-        : Boolean(b.available);
-
-    return matchSearch && matchType;
+      (b.ddcCode && b.ddcCode.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      b.category.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchSearch;
   });
 
-  const handleOpenReserveModal = (book: (BookItem & { categoryName: string })) => {
+  const handleOpenReserveModal = (book: BookDto) => {
     setSelectedBook(book);
     setModalOpen(true);
   };
 
-  const handleConfirmReservation = () => {
+  const handleConfirmReservation = async () => {
     if (!selectedBook) return;
 
-    // Simulate saving reservation
-    const newReservation = {
-      id: `RES-2026-${Math.floor(100 + Math.random() * 900)}`,
-      bookId: selectedBook.id,
-      bookTitle: selectedBook.title,
-      author: selectedBook.author,
-      callNumber: selectedBook.callNumber || "DDC 000",
-      requestDate: new Date().toLocaleDateString("vi-VN"),
-      status: selectedBook.available ? "Sẵn sàng nhận" : "Đang chờ",
-      queuePosition: selectedBook.available ? undefined : 1,
-      campus,
-      pickupDeadline: selectedBook.available ? "48 giờ kể từ khi duyệt" : undefined,
-    };
-
-    try {
-      const existing = JSON.parse(localStorage.getItem("unilibrary_user_reservations") || "[]");
-      localStorage.setItem(
-        "unilibrary_user_reservations",
-        JSON.stringify([newReservation, ...existing])
-      );
-    } catch {
-      // ignore
+    if (authStatus !== "authenticated") {
+      setToastMessage({
+        type: "info",
+        text: "Vui lòng đăng nhập để thực hiện đặt mượn sách",
+      });
+      setTimeout(() => {
+        router.push(`/login?redirect=/dat-sach?bookId=${selectedBook.id}`);
+      }, 1200);
+      return;
     }
 
-    setModalOpen(false);
-    setSuccessToast(
-      `Đã gửi yêu cầu đặt sách thành công cho cuốn "${selectedBook.title}". Bạn có thể theo dõi trong mục "Đặt trước của tôi".`
-    );
-    setTimeout(() => setSuccessToast(null), 6000);
+    try {
+      setSubmitting(true);
+      const res = await createReservationApi(selectedBook.id);
+      if (res && res.data) {
+        setModalOpen(false);
+        // Cập nhật số bản sao
+        if (res.data.type === "HOLD_PICKUP") {
+          setBooks((prev) =>
+            prev.map((b) =>
+              b.id === selectedBook.id
+                ? {
+                    ...b,
+                    availableCopies: Math.max(0, b.availableCopies - 1),
+                    available: b.availableCopies - 1 > 0,
+                  }
+                : b
+            )
+          );
+        }
+        setSuccessReservation(res.data);
+      }
+    } catch (err: any) {
+      setToastMessage({
+        type: "error",
+        text: err.message || "Đặt mượn sách không thành công. Vui lòng thử lại.",
+      });
+      setTimeout(() => setToastMessage(null), 5000);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-space-md lg:px-margin mt-space-lg">
-      {/* Search & Mode Filter */}
-      <div className="bg-surface-container-lowest rounded-2xl p-4 border border-surface-container-high shadow-sm mb-space-lg flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="relative w-full sm:max-w-md">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">
-            search
-          </span>
+    <>
+      {/* Banner */}
+      <section className="bg-surface-container-low border-b border-outline-variant/30 py-space-xl px-space-md lg:px-margin">
+        <div className="max-w-7xl mx-auto flex flex-col gap-space-md">
+          <Breadcrumb
+            items={[
+              { label: "Trang chủ", href: "/", icon: "home" },
+              { label: "Dịch vụ thư viện", href: "/dich-vu" },
+              { label: "Đặt trước & Giữ chỗ tài liệu" },
+            ]}
+          />
+
+          <div className="flex flex-col gap-space-xs">
+            <h1 className="font-headline-lg text-headline-lg text-primary font-bold tracking-tight">
+              Đăng Ký Đặt Mượn & Giữ Chỗ Tài Liệu
+            </h1>
+            <p className="font-body-md text-body-md text-on-surface-variant max-w-3xl">
+              Hệ thống tự động cấp Mã phiếu và Mã QR giữ chỗ 48 giờ khi còn bản sao trên kệ, hoặc xếp vào Hàng đợi ưu tiên (Waitlist) khi sách đang được mượn hết.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div className="max-w-7xl mx-auto px-space-md lg:px-margin mt-4">
+          <div
+            className={`p-3.5 rounded-xl border text-sm font-medium flex items-center justify-between shadow-sm ${
+              toastMessage.type === "success"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : toastMessage.type === "error"
+                ? "bg-red-50 border-red-200 text-red-800"
+                : "bg-blue-50 border-blue-200 text-blue-800"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {toastMessage.type === "success" ? (
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+              )}
+              <span>{toastMessage.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToastMessage(null)}
+              className="text-slate-400 hover:text-slate-600 p-1"
+            >
+              <span className="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-space-md lg:px-margin py-space-lg space-y-6">
+        {/* Search */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center gap-3">
+          <span className="material-symbols-outlined text-slate-400">search</span>
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm sách muốn đặt trước theo nhan đề, tác giả..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-surface-container-high bg-surface-container-low/50 text-body-md focus:outline-none focus:ring-2 focus:ring-secondary/40 focus:bg-surface-container-lowest"
+            placeholder="Tìm kiếm tài liệu cần đặt giữ chỗ theo nhan đề hoặc tác giả..."
+            className="w-full text-sm outline-none bg-transparent"
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto">
-          <span className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider shrink-0">
-            Lọc tình trạng:
-          </span>
-          <button
-            onClick={() => setFilterType("all")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-              filterType === "all"
-                ? "bg-primary text-on-primary"
-                : "bg-surface-container text-on-surface hover:bg-surface-container-high"
-            }`}
-          >
-            Tất cả ({CATALOG_BOOKS.length})
-          </button>
-          <button
-            onClick={() => setFilterType("out_of_stock")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-              filterType === "out_of_stock"
-                ? "bg-amber-600 text-white"
-                : "bg-[#FEF3C7] text-[#92400E] hover:bg-amber-200"
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-            Cần đặt trước (Đang mượn hết)
-          </button>
-          <button
-            onClick={() => setFilterType("available")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-              filterType === "available"
-                ? "bg-[#166534] text-white"
-                : "bg-[#DCFCE7] text-[#166534] hover:bg-green-200"
-            }`}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-            Còn bản in trên kệ
-          </button>
-        </div>
-      </div>
-
-      {/* Toast Notification */}
-      {successToast && (
-        <div className="mb-space-lg p-4 rounded-xl bg-[#DCFCE7] border border-[#BBF7D0] text-[#166534] flex items-center justify-between gap-4 shadow-sm animate-fade-in">
-          <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-[22px] text-[#16A34A]">check_circle</span>
-            <p className="text-sm font-medium">{successToast}</p>
+        {/* Books Grid */}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="p-5 bg-white rounded-2xl border border-slate-200 animate-pulse space-y-3">
+                <div className="w-24 h-4 bg-slate-200 rounded" />
+                <div className="w-3/4 h-5 bg-slate-200 rounded" />
+                <div className="w-1/2 h-4 bg-slate-200 rounded" />
+              </div>
+            ))}
           </div>
-          <Link
-            href="/the-thu-vien/dat-truoc"
-            className="px-3 py-1 rounded-lg bg-[#166534] text-white text-xs font-semibold hover:bg-green-800 transition-colors shrink-0"
-          >
-            Xem Đặt trước của tôi
-          </Link>
-        </div>
-      )}
-
-      {/* Book Catalog Table / Cards */}
-      <div className="space-y-4">
-        {filteredBooks.map((book) => {
-          const isAvailable = Boolean(book.available);
-          return (
-            <div
-              key={book.id}
-              className="bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 p-5 shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                  <span className="text-[11px] font-bold text-secondary bg-surface-container-low px-2 py-0.5 rounded-md border border-surface-container-high">
-                    {book.categoryName}
-                  </span>
-                  <span className="text-xs text-on-surface-variant font-mono">{book.callNumber}</span>
-                  <span className="text-on-surface-variant/40">•</span>
-                  <span className="text-xs text-on-surface-variant">{book.publisher} ({book.year})</span>
-                </div>
-
-                <Link href={`/tra-cuu/${book.id}`} className="hover:text-secondary transition-colors">
-                  <h3 className="font-headline-sm text-base md:text-lg text-primary font-bold">
-                    {book.title}
-                  </h3>
-                </Link>
-
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                  Tác giả: <strong className="text-on-surface">{book.author}</strong>
-                </p>
-
-                <div className="flex items-center gap-4 text-xs text-on-surface-variant mt-2">
-                  <span className="flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[15px] text-on-surface-variant">location_on</span>
-                    <span>{book.location}</span>
-                  </span>
-                  <span>Tổng bản sao: <strong>{book.totalCopies}</strong> cuốn</span>
-                </div>
-              </div>
-
-              {/* Status and Action Button */}
-              <div className="flex md:flex-col items-center md:items-end justify-between w-full md:w-auto gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-surface-container shrink-0">
-                {isAvailable ? (
-                  <div className="text-left md:text-right">
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#166534] bg-[#DCFCE7] px-2.5 py-1 rounded-full">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse"></span>
-                      Có sẵn {book.availableCopies}/{book.totalCopies} cuốn
+        ) : filteredBooks.length === 0 ? (
+          <div className="p-12 text-center bg-white rounded-2xl border border-dashed border-slate-200">
+            <BookOpen className="w-10 h-10 text-slate-400 mx-auto mb-2" />
+            <p className="text-sm text-slate-600 font-medium">Không tìm thấy tài liệu phù hợp</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredBooks.map((book) => {
+              const isAvailable = book.availableCopies > 0;
+              return (
+                <div
+                  key={book.id}
+                  className="p-5 bg-white rounded-2xl border border-slate-200 hover:border-primary/40 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <span className="text-[11px] font-semibold text-secondary bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200">
+                      {book.category}
                     </span>
-                    <span className="block text-[11px] text-on-surface-variant mt-0.5">
-                      Đến quầy mượn trực tiếp
-                    </span>
+                    <h3 className="font-bold text-slate-900 mt-2 line-clamp-2">{book.title}</h3>
+                    <p className="text-xs text-slate-500 mt-1">Tác giả: {book.author}</p>
                   </div>
-                ) : (
-                  <div className="text-left md:text-right">
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#991B1B] bg-[#FEE2E2] px-2.5 py-1 rounded-full">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]"></span>
-                      Đang mượn hết (0/{book.totalCopies})
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span className={`text-xs font-semibold ${isAvailable ? "text-emerald-700" : "text-amber-700"}`}>
+                      {isAvailable ? `Còn ${book.availableCopies} cuốn` : "Hết sách sẵn (Waitlist)"}
                     </span>
-                    <span className="block text-[11px] text-amber-700 font-medium mt-0.5">
-                      Hàng đợi FIFO khả dụng
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenReserveModal(book)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1 ${
+                        isAvailable ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-500 hover:bg-amber-600"
+                      }`}
+                    >
+                      {isAvailable ? <Clock className="w-3.5 h-3.5" /> : <Users className="w-3.5 h-3.5" />}
+                      <span>{isAvailable ? "Giữ chỗ 48h" : "Vào hàng đợi"}</span>
+                    </button>
                   </div>
-                )}
-
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/tra-cuu/${book.id}`}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold bg-surface-container hover:bg-surface-container-high text-primary transition-colors"
-                  >
-                    Xem vị trí kệ
-                  </Link>
-
-                  <button
-                    onClick={() => handleOpenReserveModal(book)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 ${
-                      !isAvailable
-                        ? "bg-amber-500 hover:bg-amber-600 text-white"
-                        : "bg-secondary hover:bg-primary text-on-secondary"
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[16px]">bookmark_add</span>
-                    <span>{!isAvailable ? "Đặt trước ngay" : "Giữ chỗ trước"}</span>
-                  </button>
                 </div>
-              </div>
-            </div>
-          );
-        })}
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Modal Đặt trước sách */}
+      {/* Confirmation Modal */}
       {modalOpen && selectedBook && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-primary/40 backdrop-blur-xs">
-          <div className="bg-surface-container-lowest rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-surface-container-high animate-scale-in">
-            <div className="flex items-start justify-between pb-3 border-b border-surface-container">
-              <div>
-                <span className="font-label-sm text-secondary font-bold uppercase tracking-wider">
-                  Xác nhận đặt trước tài liệu (FIFO Hold)
-                </span>
-                <h3 className="font-title-lg text-lg text-primary font-bold mt-0.5">
-                  {selectedBook.title}
-                </h3>
-              </div>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
+            <h3 className="text-lg font-bold text-slate-900">
+              {selectedBook.availableCopies > 0 ? "Xác nhận Đặt Giữ Chỗ (48h)" : "Xác nhận Đăng Ký Hàng Đợi"}
+            </h3>
+
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+              <p className="text-sm font-bold text-slate-900">{selectedBook.title}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{selectedBook.author}</p>
             </div>
 
-            <div className="space-y-3.5 my-4 text-sm text-on-surface">
-              <div className="p-3 rounded-xl bg-surface-container-low border border-surface-container">
-                <p className="text-xs text-on-surface-variant">
-                  Tác giả: <strong className="text-primary">{selectedBook.author}</strong>
-                </p>
-                <p className="text-xs text-on-surface-variant mt-1">
-                  Ký hiệu xếp giá: <span className="font-mono text-secondary font-semibold">{selectedBook.callNumber}</span>
-                </p>
-                <p className="text-xs text-on-surface-variant mt-1">
-                  Tình trạng:{" "}
-                  {selectedBook.available ? (
-                    <strong className="text-[#166534]">Có sẵn {selectedBook.availableCopies} cuốn tại thư viện</strong>
-                  ) : (
-                    <strong className="text-[#991B1B]">Tất cả {selectedBook.totalCopies} bản in đang được mượn</strong>
-                  )}
-                </p>
-              </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {selectedBook.availableCopies > 0
+                ? "Hệ thống sẽ khóa 1 bản sao trên kệ và cấp Mã phiếu + Mã QR có hiệu lực trong vòng 48 giờ để bạn đến quầy nhận sách."
+                : "Ấn phẩm này hiện đang được bạn đọc khác mượn hết. Hệ thống sẽ ghi nhận phiếu đặt vào Hàng đợi ưu tiên."}
+            </p>
 
-              {!selectedBook.available ? (
-                <div className="p-3 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] text-xs space-y-1">
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <span className="material-symbols-outlined text-[16px]">info</span>
-                    <span>Quy tắc Hàng đợi Đặt trước (FIFO Queue):</span>
-                  </div>
-                  <p>• Bạn sẽ được xếp ở <strong>Vị trí hàng đợi #1</strong> cho đầu sách này.</p>
-                  <p>• Ngay khi độc giả khác hoàn trả sách, hệ thống sẽ tự động gán bản sao và gửi thông báo.</p>
-                  <p>• Thư viện sẽ <strong>giữ chỗ tối đa trong 48 giờ</strong> để bạn đến nhận sách.</p>
-                </div>
-              ) : (
-                <div className="p-3 rounded-xl bg-[#DCFCE7] border border-[#BBF7D0] text-[#166534] text-xs">
-                  Sách hiện còn trên giá. Bạn có thể đặt giữ chỗ trước để thủ thư chuẩn bị sẵn tại quầy lưu thông.
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-primary mb-1">
-                  Địa điểm nhận tài liệu:
-                </label>
-                <select
-                  value={campus}
-                  onChange={(e) => setCampus(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-surface-container-high bg-surface-container-low font-body-sm text-sm focus:outline-none focus:ring-2 focus:ring-secondary/40"
-                >
-                  <option value="Cơ sở 1 (Khuôn viên Trung tâm)">
-                    Cơ sở 1 (Khuôn viên Trung tâm - Quầy Lưu thông Tầng 1)
-                  </option>
-                  <option value="Cơ sở 2 (Khu Công nghệ Cao)">
-                    Cơ sở 2 (Khu Công nghệ Cao - Quầy Dịch vụ Tầng 1)
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-primary mb-1">
-                  Ghi chú cho thủ thư (tùy chọn):
-                </label>
-                <input
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Ví dụ: Cần mượn phục vụ đề tài nghiên cứu..."
-                  className="w-full px-3 py-2 rounded-xl border border-surface-container-high bg-surface-container-low font-body-sm text-sm focus:outline-none focus:ring-2 focus:ring-secondary/40"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-container">
+            <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-on-surface-variant hover:bg-surface-container"
+                className="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
+                disabled={submitting}
                 onClick={handleConfirmReservation}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-primary hover:bg-secondary text-on-primary transition-colors shadow-sm"
+                className="px-4 py-2 text-xs font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl flex items-center gap-1.5 disabled:opacity-50"
               >
-                Xác nhận đăng ký giữ chỗ
+                {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Xác nhận đặt</span>
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+
+      {/* Modal Phiếu Giữ Chỗ Thành Công (Mã + QR 48h) */}
+      <ReservationSuccessModal
+        reservation={successReservation}
+        onClose={() => setSuccessReservation(null)}
+      />
+    </>
   );
 }
 
@@ -364,41 +293,7 @@ export default function BookReservationPage() {
       <Header />
 
       <main className="w-full pt-32 flex-1 pb-space-xl">
-        {/* Banner Section */}
-        <section className="bg-surface-container-low border-b border-outline-variant/30 py-space-xl px-space-md lg:px-margin">
-          <div className="max-w-7xl mx-auto flex flex-col gap-space-md">
-            <Breadcrumb
-              items={[
-                { label: "Trang chủ", href: "/", icon: "home" },
-                { label: "Đặt sách & Giữ chỗ tài liệu" },
-              ]}
-            />
-
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-space-md">
-              <div className="flex flex-col gap-space-xs max-w-3xl">
-                <span className="font-label-md text-label-md text-secondary uppercase tracking-wider font-semibold">
-                  Dịch Vụ Lưu Thông & Hàng Đợi Tự Động (FIFO Reservation)
-                </span>
-                <h1 className="font-headline-lg text-headline-lg text-primary font-bold tracking-tight">
-                  Tìm & Đặt Trước Sách (Hold Request)
-                </h1>
-                <p className="font-body-md text-body-md text-on-surface-variant">
-                  Chủ động đăng ký giữ chỗ sách trước khi đến thư viện hoặc xếp hàng tự động theo thứ tự ưu tiên (FIFO) khi sách chuyên ngành đã được mượn hết bản sao.
-                </p>
-              </div>
-
-              <Link
-                href="/the-thu-vien/dat-truoc"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container text-secondary font-title-sm text-title-sm border border-secondary/30 shadow-xs transition-colors shrink-0"
-              >
-                <span className="material-symbols-outlined text-[18px]">event_seat</span>
-                <span>Theo dõi Đặt trước của tôi</span>
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <Suspense fallback={<div className="text-center py-12">Đang tải danh sách đặt sách...</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-slate-500">Đang tải...</div>}>
           <ReserveContent />
         </Suspense>
       </main>

@@ -4,73 +4,93 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { Breadcrumb, Badge, Button } from "@/components/ui";
-import { ReservationItem } from "@/types/library";
+import { Breadcrumb } from "@/components/ui";
 import { PatronGuard } from "@/components/layout/PatronGuard";
 import { PatronNavTabs } from "@/components/layout/PatronNavTabs";
+import { QRCodeDisplay } from "@/components/ui/QRCodeDisplay";
+import { getMyReservationsApi, cancelReservationApi, ReservationDto } from "@/services/libraryApi";
+import {
+  Clock,
+  QrCode,
+  XCircle,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  BookOpen,
+  MapPin,
+  X,
+} from "lucide-react";
 
 export default function ReservationsPage() {
-  const [reservations, setReservations] = useState<ReservationItem[]>([]);
+  const [reservations, setReservations] = useState<ReservationDto[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const [cancelModalItem, setCancelModalItem] = useState<ReservationItem | null>(null);
-  const [pickupModalItem, setPickupModalItem] = useState<ReservationItem | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [cancelModalItem, setCancelModalItem] = useState<ReservationDto | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [activeQrItem, setActiveQrItem] = useState<ReservationDto | null>(null);
+  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  useEffect(() => {
+  const fetchReservations = async () => {
     try {
-      const stored = localStorage.getItem("unilibrary_user_reservations");
-      if (stored) {
-        setReservations(JSON.parse(stored));
-      }
-    } catch {
-      // ignore
+      setLoading(true);
+      const res = await getMyReservationsApi();
+      setReservations(res.data || []);
+    } catch (err: any) {
+      console.error("Lỗi khi tải phiếu đặt trước:", err);
+    } finally {
+      setLoading(false);
     }
-  }, []);
-
-  const handleConfirmCancel = () => {
-    if (!cancelModalItem) return;
-    const updated = reservations.map((item) =>
-      item.id === cancelModalItem.id ? { ...item, status: "Đã hủy" as const } : item
-    );
-    setReservations(updated);
-    try {
-      localStorage.setItem("unilibrary_user_reservations", JSON.stringify(updated));
-    } catch {
-      // ignore
-    }
-    setToastMessage(`Đã hủy đặt trước cho cuốn "${cancelModalItem.bookTitle}" thành công.`);
-    setCancelModalItem(null);
-    setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const handleConfirmPickup = () => {
-    if (!pickupModalItem) return;
-    setToastMessage(`Vui lòng xuất trình Thẻ Thư viện số tại Quầy Lưu hành (${pickupModalItem.campus}) để nhận tài liệu.`);
-    setPickupModalItem(null);
-    setTimeout(() => setToastMessage(null), 5000);
+  useEffect(() => {
+    fetchReservations();
+  }, []);
+
+  const handleConfirmCancel = async () => {
+    if (!cancelModalItem) return;
+    try {
+      setCancelling(true);
+      await cancelReservationApi(cancelModalItem.id);
+      setReservations((prev) =>
+        prev.map((r) => (r.id === cancelModalItem.id ? { ...r, status: "CANCELLED" } : r))
+      );
+      setToastMessage({
+        type: "success",
+        text: `Đã hủy phiếu đặt giữ chỗ cuốn "${cancelModalItem.book?.title || ""}" thành công. Bản sao đã được giải phóng trên kệ.`,
+      });
+      setCancelModalItem(null);
+    } catch (err: any) {
+      setToastMessage({
+        type: "error",
+        text: err.message || "Không thể hủy phiếu đặt trước. Vui lòng thử lại.",
+      });
+    } finally {
+      setCancelling(false);
+      setTimeout(() => setToastMessage(null), 5000);
+    }
   };
 
   const filteredReservations = reservations.filter((item) => {
+    const bookTitle = item.book?.title || "";
+    const author = item.book?.author || "";
     const matchSearch =
-      item.bookTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.author.toLowerCase().includes(searchTerm.toLowerCase());
+      bookTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      author.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchStatus =
       statusFilter === "all"
         ? true
-        : statusFilter === "expired_cancelled"
-        ? item.status === "Đã hết hạn" || item.status === "Đã hủy"
-        : item.status === statusFilter;
+        : statusFilter === "active"
+        ? item.status === "PENDING" || item.status === "READY"
+        : statusFilter === "cancelled"
+        ? item.status === "CANCELLED" || item.status === "EXPIRED"
+        : true;
 
     return matchSearch && matchStatus;
   });
-
-  const readyCount = reservations.filter((r) => r.status === "Sẵn sàng nhận").length;
-  const waitingCount = reservations.filter((r) => r.status === "Đang chờ").length;
-  const expiredCount = reservations.filter((r) => r.status === "Đã hết hạn" || r.status === "Đã hủy").length;
 
   return (
     <div className="min-h-screen flex flex-col bg-surface">
@@ -78,365 +98,310 @@ export default function ReservationsPage() {
 
       <main className="w-full pt-32 flex-1 pb-space-xl">
         <PatronGuard pageTitle="Sách Đặt Trước & Hàng Đợi">
-        {/* Banner & Breadcrumb */}
-        <section className="bg-surface-container-low border-b border-outline-variant/30 py-space-xl px-space-md lg:px-margin">
-          <div className="max-w-7xl mx-auto flex flex-col gap-space-md">
-            <Breadcrumb
-              items={[
-                { label: "Trang chủ", href: "/", icon: "home" },
-                { label: "Thẻ thư viện số", href: "/the-thu-vien" },
-                { label: "Sách đặt trước & Hàng đợi" },
-              ]}
-            />
-
-            <div className="flex flex-col gap-space-xs">
-              <h1 className="font-headline-lg text-headline-lg text-primary font-semibold tracking-tight">
-                Danh Sách Sách Đặt Trước & Hàng Đợi (Reserve Queue)
-              </h1>
-              <p className="font-body-md text-body-md text-on-surface-variant max-w-3xl">
-                Theo dõi vị trí hàng đợi giữ chỗ khi sách đang được người khác mượn, nhận thông báo khi sách về quầy và quản lý thời hạn đến nhận tài liệu.
-              </p>
-            </div>
-
-            {/* Sub-Navigation Tabs */}
-            <PatronNavTabs />
-          </div>
-        </section>
-
-        {/* Toast Notification */}
-        {toastMessage && (
-          <div className="max-w-7xl mx-auto px-space-md lg:px-margin mt-space-md">
-            <div className="p-space-md bg-[#DCFCE7] border border-[#BBF7D0] text-[#166534] rounded-2xl flex items-center justify-between shadow-sm animate-fade-in">
-              <div className="flex items-center gap-space-xs font-title-sm text-title-sm">
-                <span className="material-symbols-outlined text-[#16A34A] text-[22px]">check_circle</span>
-                <span>{toastMessage}</span>
-              </div>
-              <button onClick={() => setToastMessage(null)} className="text-[#166534] hover:opacity-70 p-1">
-                <span className="material-symbols-outlined text-[18px]">close</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Stats Row */}
-        <section className="max-w-7xl mx-auto px-space-md lg:px-margin mt-space-lg">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-space-md">
-            <div className="bg-surface-container-lowest p-space-md rounded-2xl border border-outline-variant/40 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="font-label-md text-label-md text-on-surface-variant">Sẵn sàng nhận tại quầy</span>
-                <p className="font-headline-md text-headline-md font-bold text-[#166534] mt-0.5">{readyCount}</p>
-                <span className="text-[11px] text-[#16A34A] font-medium">Giữ sách trong 48h</span>
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center">
-                <span className="material-symbols-outlined text-[24px]">inventory</span>
-              </div>
-            </div>
-
-            <div className="bg-surface-container-lowest p-space-md rounded-2xl border border-outline-variant/40 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="font-label-md text-label-md text-on-surface-variant">Đang chờ trong hàng đợi</span>
-                <p className="font-headline-md text-headline-md font-bold text-secondary mt-0.5">{waitingCount}</p>
-                <span className="text-[11px] text-on-surface-variant">Tự động báo khi có sách</span>
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-surface-container-high text-secondary flex items-center justify-center">
-                <span className="material-symbols-outlined text-[24px]">event_seat</span>
-              </div>
-            </div>
-
-            <div className="bg-surface-container-lowest p-space-md rounded-2xl border border-outline-variant/40 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="font-label-md text-label-md text-on-surface-variant">Hết hạn / Đã hủy</span>
-                <p className="font-headline-md text-headline-md font-bold text-on-surface-variant mt-0.5">{expiredCount}</p>
-                <span className="text-[11px] text-on-surface-variant">Lịch sử đặt trước</span>
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-surface-container-low text-on-surface-variant flex items-center justify-center">
-                <span className="material-symbols-outlined text-[24px]">history_toggle_off</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Toolbar Filter */}
-        <section className="max-w-7xl mx-auto px-space-md lg:px-margin mt-space-lg space-y-space-md">
-          <div className="bg-surface-container-lowest p-space-md rounded-2xl border border-outline-variant/40 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-space-sm">
-            <div className="relative flex-1 flex items-center">
-              <span className="material-symbols-outlined absolute left-3 text-on-surface-variant text-[20px]">search</span>
-              <input
-                id="reservation-search-input"
-                name="reservationSearch"
-                aria-label="Tìm kiếm sách đặt trước"
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm theo tên sách, mã đặt trước (RES-...), tác giả..."
-                className="w-full h-11 pl-10 pr-4 font-body-md text-body-md bg-surface-container-low rounded-xl border border-outline-variant/30 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20"
+          {/* Banner */}
+          <section className="bg-surface-container-low border-b border-outline-variant/30 py-space-xl px-space-md lg:px-margin">
+            <div className="max-w-7xl mx-auto flex flex-col gap-space-md">
+              <Breadcrumb
+                items={[
+                  { label: "Trang chủ", href: "/", icon: "home" },
+                  { label: "Thẻ thư viện số", href: "/the-thu-vien" },
+                  { label: "Sách đặt trước & Hàng đợi" },
+                ]}
               />
-              {searchTerm && (
+
+              <div className="flex flex-col gap-space-xs">
+                <h1 className="font-headline-lg text-headline-lg text-primary font-semibold tracking-tight">
+                  Danh Sách Sách Đặt Trước & Giữ Chỗ (48h)
+                </h1>
+                <p className="font-body-md text-body-md text-on-surface-variant max-w-3xl">
+                  Theo dõi trạng thái phiếu giữ chỗ 48 giờ, mở mã QR để thủ thư quét tại quầy nhận sách hoặc quản lý thứ tự hàng đợi khi sách hết bản sao.
+                </p>
+              </div>
+
+              {/* Sub-Navigation Tabs */}
+              <PatronNavTabs />
+            </div>
+          </section>
+
+          {/* Toast Message */}
+          {toastMessage && (
+            <div className="max-w-7xl mx-auto px-space-md lg:px-margin mt-4">
+              <div
+                className={`p-3.5 rounded-xl border text-sm font-medium flex items-center justify-between shadow-sm animate-in fade-in ${
+                  toastMessage.type === "success"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    : "bg-red-50 border-red-200 text-red-800"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {toastMessage.type === "success" ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
+                  )}
+                  <span>{toastMessage.text}</span>
+                </div>
                 <button
-                  onClick={() => setSearchTerm("")}
-                  className="absolute right-3 text-outline hover:text-on-surface p-1"
+                  type="button"
+                  onClick={() => setToastMessage(null)}
+                  className="text-slate-400 hover:text-slate-600 p-1"
                 >
                   <span className="material-symbols-outlined text-[16px]">close</span>
                 </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-space-xs flex-wrap">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-11 px-3 bg-surface-container-low font-title-sm text-title-sm text-primary rounded-xl border border-outline-variant/30 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 cursor-pointer"
-              >
-                <option value="all">Tất cả trạng thái</option>
-                <option value="Sẵn sàng nhận">Sẵn sàng nhận tại quầy</option>
-                <option value="Đang chờ">Đang chờ trong hàng đợi</option>
-                <option value="expired_cancelled">Đã hết hạn / Đã hủy</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Reservation Items List */}
-          {filteredReservations.length > 0 ? (
-            <div className="space-y-space-md">
-              {filteredReservations.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/40 shadow-sm hover:border-secondary/60 transition-all flex flex-col lg:flex-row items-start lg:items-center justify-between gap-space-md"
-                >
-                  {/* Left: Book & Status Details */}
-                  <div className="space-y-2 flex-1 min-w-0">
-                    <div className="flex items-center gap-space-xs flex-wrap">
-                      <span className="font-mono text-xs font-bold text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded">
-                        {item.id}
-                      </span>
-                      <Badge
-                        variant={
-                          item.status === "Sẵn sàng nhận"
-                            ? "success"
-                            : item.status === "Đang chờ"
-                            ? "warning"
-                            : item.status === "Đã hủy"
-                            ? "danger"
-                            : "neutral"
-                        }
-                        size="sm"
-                        dot={item.status === "Sẵn sàng nhận" || item.status === "Đang chờ"}
-                        pulse={item.status === "Sẵn sàng nhận"}
-                      >
-                        {item.status}
-                        {item.status === "Đang chờ" && item.queuePosition ? ` • Hàng đợi #${item.queuePosition}` : ""}
-                      </Badge>
-                      <span className="text-xs text-on-surface-variant font-mono">
-                        Ngày đặt: {item.requestDate}
-                      </span>
-                    </div>
-
-                    <div>
-                      <Link
-                        href={`/tra-cuu/${item.bookId}`}
-                        className="font-headline-sm text-headline-sm text-primary font-bold hover:text-secondary transition-colors line-clamp-1"
-                      >
-                        {item.bookTitle}
-                      </Link>
-                      <p className="font-body-md text-body-md text-on-surface-variant mt-0.5">
-                        Tác giả: <strong className="text-on-surface">{item.author}</strong> • Mã phân loại:{" "}
-                        <span className="font-mono text-xs text-primary font-semibold">{item.callNumber}</span>
-                      </p>
-                    </div>
-
-                    {/* Operational Details by Status */}
-                    <div className="p-space-sm bg-surface-container-low/70 rounded-lg text-body-sm text-body-sm space-y-1">
-                      {item.status === "Sẵn sàng nhận" && (
-                        <>
-                          <p className="text-[#166534] font-semibold flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-[16px]">verified</span>
-                            Sách đã về quầy! Hạn chót đến lấy: <strong>{item.pickupDeadline}</strong>
-                          </p>
-                          <p className="text-on-surface-variant text-xs">
-                            Địa điểm nhận: <strong>{item.campus}</strong> (Mã bản sao: <span className="font-mono">{item.barcode}</span>)
-                          </p>
-                        </>
-                      )}
-
-                      {item.status === "Đang chờ" && (
-                        <>
-                          <p className="text-[#92400E] font-medium flex items-center gap-1.5">
-                            <span className="material-symbols-outlined text-[16px]">schedule</span>
-                            Bạn đang ở vị trí <strong>#{item.queuePosition}</strong> trong hàng đợi. Dự kiến có sách: <strong>{item.estimatedAvailableDate}</strong>
-                          </p>
-                          <p className="text-on-surface-variant text-xs">
-                            Cơ sở đăng ký nhận: <strong>{item.campus}</strong>
-                          </p>
-                        </>
-                      )}
-
-                      {item.status === "Đã hết hạn" && (
-                        <p className="text-on-surface-variant text-xs flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-[16px]">info</span>
-                          Đã quá 48 giờ kể từ ngày sách về quầy mà chưa đến nhận ({item.pickupDeadline}). Suất mượn đã chuyển cho độc giả tiếp theo.
-                        </p>
-                      )}
-
-                      {item.status === "Đã hủy" && (
-                        <p className="text-[#991B1B] text-xs flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-[16px]">cancel</span>
-                          Yêu cầu đặt trước đã được hủy bởi độc giả.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Right: Actions */}
-                  <div className="flex flex-row lg:flex-col items-center lg:items-end justify-end gap-space-xs shrink-0 w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 border-outline-variant/20">
-                    {item.status === "Sẵn sàng nhận" && (
-                      <Button
-                        variant="secondary"
-                        size="md"
-                        icon="check_circle"
-                        onClick={() => setPickupModalItem(item)}
-                      >
-                        Hướng dẫn nhận sách
-                      </Button>
-                    )}
-
-                    {item.status === "Đang chờ" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-[#DC2626] border-red-200 hover:bg-red-50"
-                        icon="cancel"
-                        onClick={() => setCancelModalItem(item)}
-                      >
-                        Hủy đặt trước
-                      </Button>
-                    )}
-
-                    <Link href={`/tra-cuu/${item.bookId}`}>
-                      <Button variant="ghost" size="sm" icon="visibility">
-                        Xem chi tiết sách
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            /* Empty State */
-            <div className="bg-surface-container-lowest rounded-2xl p-space-xl border border-outline-variant/40 shadow-sm text-center space-y-space-md">
-              <div className="w-16 h-16 rounded-full bg-surface-container mx-auto flex items-center justify-center text-on-surface-variant">
-                <span className="material-symbols-outlined text-[32px]">event_seat</span>
               </div>
-              <div className="max-w-md mx-auto space-y-1">
-                <h3 className="font-title-lg text-title-lg text-primary font-bold">
-                  Không tìm thấy sách đặt trước
-                </h3>
-                <p className="font-body-md text-body-md text-on-surface-variant">
-                  Hiện bạn không có yêu cầu giữ chỗ nào phù hợp với bộ lọc. Hãy tra cứu kho sách để đặt mượn các tài liệu bạn cần.
-                </p>
-              </div>
-              <Link href="/tra-cuu">
-                <Button variant="secondary" size="md" icon="search">
-                  Tra cứu tài liệu OPAC ngay
-                </Button>
-              </Link>
             </div>
           )}
-        </section>
 
-        {/* Modal: Xác nhận hủy đặt trước */}
-        {cancelModalItem && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-space-md">
-            <div className="bg-surface-container-lowest rounded-2xl shadow-2xl max-w-lg w-full p-space-lg space-y-space-md relative border border-outline-variant/40">
-              <button
-                onClick={() => setCancelModalItem(null)}
-                className="absolute top-4 right-4 text-on-surface-variant hover:text-on-surface"
-              >
-                <span className="material-symbols-outlined">close</span>
-              </button>
-
-              <div className="flex items-center gap-space-xs text-[#DC2626]">
-                <span className="material-symbols-outlined text-[24px]">cancel</span>
-                <h3 className="font-headline-sm text-headline-sm font-bold text-primary">
-                  Hủy Đăng Ký Đặt Trước
-                </h3>
+          {/* Content */}
+          <div className="max-w-7xl mx-auto px-space-md lg:px-margin mt-space-lg space-y-6">
+            {/* Filter Bar */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="relative w-full sm:max-w-md">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]">
+                  search
+                </span>
+                <input
+                  id="reservation-search-input"
+                  name="reservationSearch"
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Tìm theo nhan đề hoặc mã phiếu (RES-...)..."
+                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+                />
               </div>
 
-              <div className="p-space-md bg-surface-container-low rounded-xl text-body-sm text-body-sm space-y-1">
-                <p>
-                  Tên tài liệu: <strong className="text-primary">{cancelModalItem.bookTitle}</strong>
-                </p>
-                <p>
-                  Mã phiếu đặt: <span className="font-mono font-bold">{cancelModalItem.id}</span>
-                </p>
-              </div>
-
-              <p className="text-xs text-on-surface-variant">
-                Bạn có chắc chắn muốn hủy đặt trước cuốn sách này? Vị trí hàng đợi số <strong>#{cancelModalItem.queuePosition || 1}</strong> của bạn sẽ được chuyển nhượng cho bạn đọc kế tiếp.
-              </p>
-
-              <div className="pt-2 flex justify-end gap-space-xs">
-                <Button variant="outline" size="md" onClick={() => setCancelModalItem(null)}>
-                  Giữ lại
-                </Button>
-                <Button variant="danger" size="md" onClick={handleConfirmCancel}>
-                  Xác nhận hủy
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Modal: Hướng dẫn nhận sách tại quầy */}
-        {pickupModalItem && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-space-md">
-            <div className="bg-surface-container-lowest rounded-2xl shadow-2xl max-w-lg w-full p-space-lg space-y-space-md relative border border-outline-variant/40">
-              <button
-                onClick={() => setPickupModalItem(null)}
-                className="absolute top-4 right-4 text-on-surface-variant hover:text-on-surface"
-              >
-                <span className="material-symbols-outlined">close</span>
-              </button>
-
-              <div className="flex items-center gap-space-xs text-[#166534]">
-                <span className="material-symbols-outlined text-[24px]">verified</span>
-                <h3 className="font-headline-sm text-headline-sm font-bold text-primary">
-                  Hướng Dẫn Nhận Sách Tại Quầy
-                </h3>
-              </div>
-
-              <div className="p-space-md bg-[#DCFCE7]/60 rounded-xl text-body-sm text-body-sm space-y-1.5 border border-[#BBF7D0]">
-                <p className="font-bold text-[#166534]">
-                  Tài liệu: {pickupModalItem.bookTitle}
-                </p>
-                <p className="text-xs text-[#166534]">
-                  Mã bản sao giữ chỗ: <span className="font-mono font-bold">{pickupModalItem.barcode}</span>
-                </p>
-                <p className="text-xs text-[#166534]">
-                  Hạn chót đến quầy nhận: <strong>{pickupModalItem.pickupDeadline}</strong>
-                </p>
-              </div>
-
-              <div className="space-y-2 text-xs text-on-surface-variant">
-                <p className="font-semibold text-on-surface">Các bước nhận sách:</p>
-                <ol className="list-decimal pl-4 space-y-1">
-                  <li>Đến <strong>Quầy Lưu hành & Mượn trả ({pickupModalItem.campus})</strong> trong giờ phục vụ.</li>
-                  <li>Mở ứng dụng UniLibrary hoặc xuất trình <strong>Thẻ Thư viện Số RFID / Barcode</strong>.</li>
-                  <li>Cung cấp mã phiếu <strong>{pickupModalItem.id}</strong> cho thủ thư phụ trách để hoàn tất thủ tục mượn.</li>
-                </ol>
-              </div>
-
-              <div className="pt-2 flex justify-end gap-space-xs">
-                <Button variant="secondary" size="md" onClick={handleConfirmPickup}>
-                  Đã hiểu, đóng hướng dẫn
-                </Button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("all")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    statusFilter === "all" ? "bg-primary text-white" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  Tất cả ({reservations.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("active")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    statusFilter === "active" ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  Đang giữ chỗ / Chờ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter("cancelled")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    statusFilter === "cancelled" ? "bg-slate-700 text-white" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  Đã hủy / Hết hạn
+                </button>
               </div>
             </div>
+
+            {/* Reservations List */}
+            {loading ? (
+              <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 flex items-center justify-center gap-2 text-slate-500">
+                <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                <span>Đang tải danh sách phiếu đặt trước...</span>
+              </div>
+            ) : filteredReservations.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-dashed border-slate-200 p-12 text-center">
+                <Clock className="w-12 h-12 text-slate-300 mx-auto mb-2" />
+                <h3 className="font-bold text-slate-800 text-base">Không có phiếu đặt trước nào</h3>
+                <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                  Bạn có thể đặt mượn giữ chỗ tài liệu trong 48 giờ trực tiếp từ danh mục sách.
+                </p>
+                <Link
+                  href="/danh-muc"
+                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-secondary text-white text-xs font-semibold rounded-xl"
+                >
+                  <span>Tìm sách trong Danh mục</span>
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredReservations.map((item) => {
+                  const isActive = item.status === "PENDING" || item.status === "READY";
+                  const isHold = item.type === "HOLD_PICKUP";
+                  const formattedExpires = item.expiresAt
+                    ? new Date(item.expiresAt).toLocaleString("vi-VN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                      })
+                    : null;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs hover:border-slate-300 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-2 flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+                            {item.code}
+                          </span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                              isActive
+                                ? isHold
+                                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                  : "bg-blue-50 text-blue-800 border border-blue-200"
+                                : item.status === "COMPLETED"
+                                ? "bg-slate-100 text-slate-800"
+                                : "bg-slate-100 text-slate-500 line-through"
+                            }`}
+                          >
+                            {isActive
+                              ? isHold
+                                ? "Sẵn sàng nhận (Giữ chỗ 48h)"
+                                : "Đang chờ trong hàng đợi"
+                              : item.status === "CANCELLED"
+                              ? "Đã hủy"
+                              : item.status === "COMPLETED"
+                              ? "Đã nhận sách"
+                              : "Đã hết hạn"}
+                          </span>
+                        </div>
+
+                        <h3 className="font-bold text-slate-900 text-base line-clamp-1">
+                          {item.book?.title || "Tài liệu thư viện"}
+                        </h3>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span>Tác giả: {item.book?.author}</span>
+                          {item.copy && (
+                            <span className="flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{item.copy.shelfLocation || "Khu kệ chuyên ngành"}</span>
+                            </span>
+                          )}
+                          {formattedExpires && isActive && (
+                            <span className="flex items-center gap-1 font-semibold text-amber-700">
+                              <Clock className="w-3.5 h-3.5 text-amber-600" />
+                              <span>Hạn nhận 48h: {formattedExpires}</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                        {isActive && isHold && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveQrItem(item)}
+                            className="px-3.5 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-xs"
+                          >
+                            <QrCode className="w-4 h-4" />
+                            <span>Mã QR Nhận Sách</span>
+                          </button>
+                        )}
+
+                        {isActive && (
+                          <button
+                            type="button"
+                            onClick={() => setCancelModalItem(item)}
+                            className="px-3 py-2 bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-700 border border-slate-200 hover:border-red-200 rounded-xl text-xs font-semibold flex items-center gap-1"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Hủy đặt</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
         </PatronGuard>
       </main>
 
       <Footer />
+
+      {/* Modal QR Code Chi Tiết */}
+      {activeQrItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-6 text-center space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-base">Mã Phiếu Nhận Sách</h3>
+              <button
+                type="button"
+                onClick={() => setActiveQrItem(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <QRCodeDisplay
+              value={activeQrItem.code}
+              size={180}
+              label="Đưa mã QR này cho thủ thư tại quầy nhận tài liệu"
+            />
+
+            <div className="p-3 bg-slate-50 rounded-xl text-xs text-slate-700 text-left space-y-1">
+              <p className="font-bold text-slate-900 line-clamp-1">{activeQrItem.book?.title}</p>
+              <p className="text-slate-500">Mã phiếu: <strong className="font-mono text-slate-800">{activeQrItem.code}</strong></p>
+              {activeQrItem.expiresAt && (
+                <p className="text-amber-700 font-semibold">
+                  Hạn chót: {new Date(activeQrItem.expiresAt).toLocaleString("vi-VN")}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveQrItem(null)}
+              className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Xác Nhận Hủy */}
+      {cancelModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
+          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
+            <h3 className="font-bold text-slate-900 text-lg">Xác nhận Hủy Đặt Trước?</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Bạn có chắc chắn muốn hủy phiếu đặt giữ chỗ cho ấn phẩm:
+              <br />
+              <strong className="text-slate-900 block mt-1">{cancelModalItem.book?.title}</strong>
+              <br />
+              Bản sao đã khóa trên kệ sẽ được giải phóng ngay lập tức cho các bạn đọc khác.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCancelModalItem(null)}
+                className="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl"
+              >
+                Giữ lại
+              </button>
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={handleConfirmCancel}
+                className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {cancelling && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Xác nhận Hủy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
