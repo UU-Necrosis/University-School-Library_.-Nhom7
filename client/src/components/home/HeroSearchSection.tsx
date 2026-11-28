@@ -178,6 +178,9 @@ export const HeroSearchSection: React.FC = () => {
                 search
               </span>
               <input
+                id="hero-search-query"
+                name="heroSearchQuery"
+                aria-label="Tìm kiếm tài liệu học thuật"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -195,6 +198,9 @@ export const HeroSearchSection: React.FC = () => {
 
             <div className="flex items-center gap-space-xs">
               <select
+                id="hero-field-scope"
+                name="heroFieldScope"
+                aria-label="Chọn trường tìm kiếm"
                 value={fieldScope}
                 onChange={(e) => setFieldScope(e.target.value)}
                 className="h-full bg-surface-container-low text-primary font-title-sm text-title-sm px-space-md py-3 rounded-lg focus:outline-none cursor-pointer"

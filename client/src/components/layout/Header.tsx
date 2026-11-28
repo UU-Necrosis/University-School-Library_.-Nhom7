@@ -17,7 +17,7 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
   const { authStatus, user, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [categoriesExpanded, setCategoriesExpanded] = useState(true);
-  const [currentLang, setCurrentLang] = useState<"VN" | "EN">("VN");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState("");
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
@@ -56,6 +56,7 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
   useEffect(() => {
     setDrawerOpen(false);
     setProfileDropdownOpen(false);
+    setMobileSearchOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -63,6 +64,7 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
       if (e.key === "Escape") {
         setDrawerOpen(false);
         setProfileDropdownOpen(false);
+        setMobileSearchOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -78,7 +80,8 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (quickSearch.trim()) {
-      router.push(`/tra-cuu?q=${encodeURIComponent(quickSearch.trim())}`);
+      router.push(`/danh-muc?q=${encodeURIComponent(quickSearch.trim())}`);
+      setMobileSearchOpen(false);
     }
   };
 
@@ -96,55 +99,34 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
   return (
     <header className="fixed top-0 left-0 w-full z-50 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
       {/* Top Announcement Bar */}
-      <div className="bg-primary text-on-primary py-1 px-space-md">
-        <div className="max-w-7xl mx-auto flex items-center justify-between font-label-sm text-label-sm">
-          <div className="flex items-center gap-space-lg">
-            <div className="flex items-center gap-space-xs text-secondary-fixed">
-              <span className="material-symbols-outlined text-[14px]">campaign</span>
-              <span>Thông báo: Kéo dài mượn sách kỳ thi học kỳ 2</span>
+      <div className="bg-primary text-on-primary py-1 px-3 sm:px-space-md overflow-hidden w-full">
+        <div className="max-w-7xl mx-auto flex items-center justify-between font-label-sm text-label-sm min-w-0">
+          <div className="flex items-center gap-2 sm:gap-space-lg min-w-0 flex-1">
+            <div className="flex items-center gap-1 sm:gap-space-xs text-secondary-fixed min-w-0">
+              <span className="material-symbols-outlined text-[14px] shrink-0">campaign</span>
+              <span className="truncate">Thông báo: Kéo dài mượn sách kỳ thi học kỳ 2</span>
             </div>
-            <div className="hidden md:flex items-center gap-space-xs text-on-primary-container">
+            <div className="hidden md:flex items-center gap-space-xs text-on-primary-container shrink-0">
               <span className="material-symbols-outlined text-[14px]">schedule</span>
               <span>Giờ mở cửa: T2 - T7 (07:30 - 21:00)</span>
             </div>
           </div>
-          <div className="flex items-center gap-space-md">
-            <Link href="/huong-dan" className="hover:underline text-on-primary hidden sm:inline">
+          <div className="flex items-center gap-space-md shrink-0 ml-2">
+            <Link href="/huong-dan" className="hover:underline text-on-primary text-xs sm:text-label-sm whitespace-nowrap">
               Cổng Hướng dẫn & Dịch vụ
             </Link>
-            <span className="text-outline-variant/40 hidden sm:inline">|</span>
-            <div className="flex items-center gap-space-xs">
-              <span className="material-symbols-outlined text-[14px]">language</span>
-              <button
-                onClick={() => setCurrentLang("VN")}
-                className={`font-label-sm text-label-sm ${
-                  currentLang === "VN" ? "font-semibold text-secondary-fixed underline" : "opacity-80 hover:opacity-100"
-                }`}
-              >
-                VN
-              </button>
-              <span className="text-outline-variant/40">/</span>
-              <button
-                onClick={() => setCurrentLang("EN")}
-                className={`font-label-sm text-label-sm ${
-                  currentLang === "EN" ? "font-semibold text-secondary-fixed underline" : "opacity-80 hover:opacity-100"
-                }`}
-              >
-                EN
-              </button>
-            </div>
           </div>
         </div>
       </div>
 
       {/* Main Header Row: Left Menu Drawer Button + Brand Logo + Search + Profile Avatar */}
-      <div className="border-b border-surface-container/60 bg-surface-container-lowest">
-        <div className="max-w-7xl mx-auto px-space-md lg:px-margin py-2.5 flex items-center justify-between gap-space-md">
+      <div className="border-b border-surface-container/60 bg-surface-container-lowest w-full">
+        <div className="max-w-7xl mx-auto px-2 sm:px-4 lg:px-margin py-2 flex items-center justify-between gap-1.5 sm:gap-space-md w-full">
           {/* Left: Drawer Toggle Button & Brand Logo */}
-          <div className="flex items-center gap-space-xs shrink-0">
+          <div className="flex items-center gap-1 sm:gap-space-xs shrink-0 min-w-0">
             <button
               onClick={() => setDrawerOpen(!drawerOpen)}
-              className="flex items-center justify-center p-2 rounded-xl text-primary hover:text-secondary hover:bg-surface-container transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+              className="flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl text-primary hover:text-secondary hover:bg-surface-container transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none shrink-0"
               type="button"
               aria-label="Mở menu danh mục bên trái"
               aria-expanded={drawerOpen}
@@ -154,56 +136,75 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
               </span>
             </button>
 
-            <Link href="/" className="flex items-center gap-space-sm shrink-0">
-              <div className="relative h-10 w-10 flex items-center justify-center bg-primary text-on-primary rounded-xl font-bold text-xl shadow-sm">
+            <Link href="/" className="flex items-center gap-1.5 sm:gap-space-sm shrink-0">
+              <div className="relative h-9 w-9 sm:h-10 sm:w-10 flex items-center justify-center bg-primary text-on-primary rounded-xl font-bold text-lg sm:text-xl shadow-sm shrink-0">
                 UL
               </div>
               <div className="flex flex-col leading-none">
-                <span className="font-headline-sm text-headline-sm tracking-tight text-primary font-bold">
+                <span className="font-headline-sm text-base sm:text-headline-sm tracking-tight text-primary font-bold">
                   UniLibrary
                 </span>
-                <span className="font-label-sm text-label-sm text-on-surface-variant font-medium">
+                <span className="hidden md:block font-label-sm text-label-sm text-on-surface-variant font-medium">
                   Academic Digital Resource Center
                 </span>
               </div>
             </Link>
           </div>
 
-          {/* Center: Search Bar */}
-          <div className="flex-1 max-w-2xl mx-space-md hidden sm:block">
-            <form
-              onSubmit={handleQuickSearch}
-              className="relative flex items-center w-full shadow-xs hover:shadow-sm transition-shadow rounded-full border border-surface-container-high bg-surface-container-low/70 hover:bg-surface-container-lowest focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-secondary/30 focus-within:border-secondary transition-all"
-            >
-              <span className="material-symbols-outlined text-on-surface-variant text-[20px] pl-4 pr-2 select-none">
-                search
-              </span>
-              <input
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
-                className="w-full bg-transparent py-2.5 pr-4 text-on-surface text-body-md placeholder:text-on-surface-variant/70 focus:outline-none"
-                placeholder="Tìm nhan đề sách, tác giả, ký hiệu DDC, ISBN..."
-                type="text"
-              />
-              <button
-                className="bg-secondary hover:bg-primary text-on-secondary text-title-sm font-semibold px-4 py-1.5 rounded-full mr-1.5 transition-colors whitespace-nowrap"
-                type="submit"
+          {/* Center: Search Bar (hidden on mobile, and hidden on /danh-muc on desktop to avoid duplicate search inputs) */}
+          {pathname !== "/danh-muc" ? (
+            <div className="flex-1 max-w-2xl mx-2 lg:mx-space-md hidden sm:block">
+              <form
+                onSubmit={handleQuickSearch}
+                className="relative flex items-center w-full shadow-xs hover:shadow-sm transition-shadow rounded-full border border-surface-container-high bg-surface-container-low/70 hover:bg-surface-container-lowest focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-secondary/30 focus-within:border-secondary transition-all"
               >
-                Tìm kiếm
-              </button>
-            </form>
-          </div>
+                <span className="material-symbols-outlined text-on-surface-variant text-[20px] pl-4 pr-2 select-none">
+                  search
+                </span>
+                <input
+                  id="desktop-header-search"
+                  name="headerQuickSearch"
+                  aria-label="Tìm kiếm nhan đề sách, tác giả, ISBN"
+                  value={quickSearch}
+                  onChange={(e) => setQuickSearch(e.target.value)}
+                  className="w-full bg-transparent py-2.5 pr-4 text-on-surface text-body-md placeholder:text-on-surface-variant/70 focus:outline-none"
+                  placeholder="Tìm nhan đề sách, tác giả, ký hiệu DDC, ISBN..."
+                  type="text"
+                />
+                <button
+                  className="bg-secondary hover:bg-primary text-on-secondary text-title-sm font-semibold px-4 py-1.5 rounded-full mr-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                  type="submit"
+                >
+                  Tìm kiếm
+                </button>
+              </form>
+            </div>
+          ) : (
+            <div className="hidden sm:flex flex-1" />
+          )}
 
           {/* Right: Quick Links & Avatar Profile Dropdown */}
-          <div className="flex items-center gap-space-md shrink-0">
+          <div className="flex items-center gap-1 sm:gap-space-md shrink-0">
+            {/* Mobile Search Button (only on screens < sm, hidden on /danh-muc) */}
+            {pathname !== "/danh-muc" && (
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
+                className="sm:hidden flex items-center justify-center w-10 h-10 rounded-xl text-primary hover:text-secondary bg-surface-container-low hover:bg-surface-container border border-surface-container-high transition-colors cursor-pointer shrink-0"
+                aria-label="Mở thanh tìm kiếm"
+              >
+                <span className="material-symbols-outlined text-[20px]">search</span>
+              </button>
+            )}
+
             {/* Bookmark button representing "Sách đã lưu" */}
             <Link
               href="/the-thu-vien/da-luu"
               aria-label="Sách đã lưu"
               title="Sách đã lưu"
-              className="relative flex items-center justify-center w-10 h-10 rounded-xl text-primary hover:text-secondary bg-surface-container-low hover:bg-surface-container border border-surface-container-high transition-colors focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none shrink-0"
+              className="relative flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl text-primary hover:text-secondary bg-surface-container-low hover:bg-surface-container border border-surface-container-high transition-colors focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none shrink-0"
             >
-              <span className="material-symbols-outlined text-[22px]">bookmark</span>
+              <span className="material-symbols-outlined text-[20px] sm:text-[22px]">bookmark</span>
               {savedCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-secondary text-on-secondary text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
                   {savedCount}
@@ -212,28 +213,28 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
             </Link>
 
             {authStatus === "loading" ? (
-              <div className="flex items-center gap-2 pl-space-sm border-l border-surface-container-high">
-                <div className="w-20 h-8 rounded-xl bg-surface-container-high/40 animate-pulse" />
+              <div className="flex items-center gap-2 pl-2 sm:pl-space-sm border-l border-surface-container-high shrink-0">
+                <div className="w-16 sm:w-20 h-8 rounded-xl bg-surface-container-high/40 animate-pulse" />
               </div>
             ) : isLoggedIn ? (
-              <div ref={dropdownRef} className="relative flex items-center gap-1 pl-space-sm border-l border-surface-container-high">
+              <div ref={dropdownRef} className="relative flex items-center gap-0.5 sm:gap-1 pl-1.5 sm:pl-space-sm border-l border-surface-container-high shrink-0">
                 {/* 1. Click Avatar / Info to navigate directly to Account Information */}
                 <Link
                   href="/the-thu-vien"
                   aria-label={`Trang tài khoản của ${displayName}`}
                   title="Thông tin tài khoản độc giả"
-                  className="flex items-center gap-space-sm py-1 rounded-lg hover:opacity-90 transition-opacity focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none cursor-pointer"
+                  className="flex items-center gap-1.5 sm:gap-space-sm py-1 rounded-lg hover:opacity-90 transition-opacity focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none cursor-pointer"
                 >
-                  <div className="hidden md:flex flex-col text-right leading-tight select-none">
-                    <span className="font-title-sm text-title-sm text-on-surface font-semibold hover:text-secondary transition-colors">
+                  <div className="hidden md:flex flex-col text-right leading-tight select-none max-w-[120px]">
+                    <span className="font-title-sm text-title-sm text-on-surface font-semibold hover:text-secondary transition-colors truncate">
                       {displayName}
                     </span>
-                    <span className="font-label-sm text-label-sm text-on-surface-variant font-mono">
+                    <span className="font-label-sm text-label-sm text-on-surface-variant font-mono truncate">
                       {displayCode}
                     </span>
                   </div>
-                  <div className="relative">
-                    <div className="w-9 h-9 rounded-full bg-primary-container text-primary flex items-center justify-center font-bold text-sm ring-2 ring-primary/20">
+                  <div className="relative shrink-0">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-primary-container text-primary flex items-center justify-center font-bold text-xs sm:text-sm ring-2 ring-primary/20">
                       {displayName ? displayName.trim().split(" ").slice(-1)[0]?.slice(0, 2).toUpperCase() : "UL"}
                     </div>
                     <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#16A34A] ring-2 ring-white"></span>
@@ -247,7 +248,7 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
                   aria-label="Mở menu tiện ích tài khoản"
                   aria-expanded={profileDropdownOpen}
                   aria-haspopup="true"
-                  className="p-1 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none cursor-pointer"
+                  className="w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none cursor-pointer shrink-0"
                 >
                   <span
                     className={`material-symbols-outlined text-[20px] transition-transform duration-200 ${
@@ -361,16 +362,16 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-space-xs pl-space-sm border-l border-surface-container-high">
+              <div className="flex items-center gap-1 sm:gap-space-xs pl-1 sm:pl-space-sm border-l border-surface-container-high shrink-0 pr-1 sm:pr-0">
                 <Link
                   href="/login"
-                  className="px-space-md py-1.5 rounded-xl text-title-sm font-semibold text-primary hover:bg-surface-container transition-colors"
+                  className="px-2 sm:px-space-md py-1.5 rounded-xl text-xs sm:text-title-sm font-semibold text-primary hover:bg-surface-container transition-colors whitespace-nowrap"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   href="/register"
-                  className="px-space-md py-1.5 rounded-xl text-title-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-xs"
+                  className="hidden sm:inline-flex px-2.5 sm:px-space-md py-1.5 rounded-xl text-xs sm:text-title-sm font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-xs whitespace-nowrap"
                 >
                   Đăng ký
                 </Link>
@@ -378,6 +379,34 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
             )}
           </div>
         </div>
+
+        {/* Mobile Search Overlay */}
+        {mobileSearchOpen && pathname !== "/danh-muc" && (
+          <div className="sm:hidden px-3 py-2 bg-surface-container-low border-t border-surface-container">
+            <form onSubmit={handleQuickSearch} className="relative flex items-center w-full">
+              <span className="material-symbols-outlined text-on-surface-variant text-[18px] absolute left-3">
+                search
+              </span>
+              <input
+                id="header-search-mobile"
+                name="headerSearchMobile"
+                aria-label="Tìm kiếm tài liệu"
+                value={quickSearch}
+                onChange={(e) => setQuickSearch(e.target.value)}
+                className="w-full bg-surface-container-lowest py-2 pl-9 pr-20 rounded-xl text-sm border border-surface-container-high focus:outline-none focus:ring-2 focus:ring-secondary"
+                placeholder="Tìm nhan đề, tác giả..."
+                type="text"
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="absolute right-1.5 bg-secondary text-on-secondary text-xs font-semibold px-3 py-1 rounded-lg cursor-pointer"
+              >
+                Tìm
+              </button>
+            </form>
+          </div>
+        )}
       </div>
 
       {/* Slide-out Left Navigation Drawer: EXACTLY 5 ITEMS */}
@@ -567,6 +596,26 @@ export const Header: React.FC<HeaderProps> = ({ patron }) => {
                 </Link>
               </nav>
             </div>
+
+            {/* Account Quick Links in Drawer if not logged in */}
+            {!isLoggedIn && (
+              <div className="p-space-md border-t border-surface-container/60 bg-surface-container-low/30 flex items-center gap-2">
+                <Link
+                  href="/login"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex-1 py-2 text-center rounded-xl text-xs font-semibold text-primary bg-surface-container hover:bg-surface-container-high transition-colors"
+                >
+                  Đăng nhập
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex-1 py-2 text-center rounded-xl text-xs font-semibold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-xs"
+                >
+                  Đăng ký tài khoản
+                </Link>
+              </div>
+            )}
 
             {/* Quick Support inside Drawer Footer */}
             <div className="p-space-md border-t border-surface-container bg-surface-container-low/50">

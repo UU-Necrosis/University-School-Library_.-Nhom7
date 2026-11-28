@@ -181,6 +181,9 @@ const scopes = [
                     search
                   </span>
                   <input
+                    id="tra-cuu-search-input"
+                    name="traCuuSearch"
+                    aria-label="Nhập từ khóa tìm kiếm tài liệu"
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}

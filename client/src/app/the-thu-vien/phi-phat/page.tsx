@@ -7,6 +7,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Breadcrumb, Badge, Button } from "@/components/ui";
 import { FineItem, PaymentItem } from "@/types/library";
 import { PatronGuard } from "@/components/layout/PatronGuard";
+import { PatronNavTabs } from "@/components/layout/PatronNavTabs";
 
 const initialFines: FineItem[] = [
   {
@@ -212,41 +213,7 @@ export default function FinesPage() {
             </div>
 
             {/* Sub-Navigation Tabs */}
-            <div className="flex items-center gap-space-xs overflow-x-auto pt-space-xs border-b border-outline-variant/30">
-              <Link
-                href="/the-thu-vien"
-                className="px-space-md py-2.5 font-title-sm text-title-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[18px]">badge</span>
-                <span>Sách đang mượn & Thẻ ID</span>
-              </Link>
-              <Link
-                href="/the-thu-vien/lich-su"
-                className="px-space-md py-2.5 font-title-sm text-title-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[18px]">history</span>
-                <span>Lịch sử mượn trả</span>
-              </Link>
-              <Link
-                href="/the-thu-vien/dat-truoc"
-                className="px-space-md py-2.5 font-title-sm text-title-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[18px]">event_seat</span>
-                <span>Sách đặt trước (2)</span>
-              </Link>
-              <Link
-                href="/the-thu-vien/phi-phat"
-                className="px-space-md py-2.5 font-title-sm text-title-sm text-secondary font-bold border-b-2 border-secondary bg-surface-container-lowest/80 rounded-t-xl flex items-center gap-1.5 shadow-xs"
-              >
-                <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-                <span>Phí phạt & Khoản nợ</span>
-                {unpaidFines.length > 0 && (
-                  <span className="px-1.5 py-0.5 text-xs font-semibold bg-[#FEE2E2] text-[#DC2626] rounded-full">
-                    {unpaidFines.length}
-                  </span>
-                )}
-              </Link>
-            </div>
+            <PatronNavTabs />
           </div>
         </section>
 
@@ -406,6 +373,9 @@ export default function FinesPage() {
                     search
                   </span>
                   <input
+                    id="fine-search-input"
+                    name="fineSearch"
+                    aria-label="Tìm kiếm khoản phí phạt"
                     type="text"
                     placeholder="Tìm theo mã phí, tên sách..."
                     value={searchTerm}

@@ -121,6 +121,9 @@ export default function CategoryDetailPage({ params }: PageProps) {
                 search
               </span>
               <input
+                id="category-detail-search"
+                name="categoryDetailSearch"
+                aria-label={`Tìm kiếm trong thể loại ${currentCategory?.name || ""}`}
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -131,6 +134,8 @@ export default function CategoryDetailPage({ params }: PageProps) {
 
             <label className="flex items-center gap-2 cursor-pointer select-none text-sm font-medium text-on-surface">
               <input
+                id="category-available-only"
+                name="categoryAvailableOnly"
                 type="checkbox"
                 checked={availabilityOnly}
                 onChange={(e) => setAvailabilityOnly(e.target.checked)}

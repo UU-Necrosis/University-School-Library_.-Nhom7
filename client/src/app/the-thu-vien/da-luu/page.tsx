@@ -7,6 +7,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Breadcrumb } from "@/components/ui";
 import { CATALOG_BOOKS, getSavedBookIds, toggleSavedBook } from "@/data/catalog";
 import { PatronGuard } from "@/components/layout/PatronGuard";
+import { PatronNavTabs } from "@/components/layout/PatronNavTabs";
 
 export default function SavedBooksPage() {
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -62,37 +63,10 @@ export default function SavedBooksPage() {
                 </p>
               </div>
 
-              {/* Sub-Navigation Tabs */}
-              <div className="flex items-center gap-space-xs overflow-x-auto pt-space-xs border-b border-outline-variant/30">
-                <Link
-                  href="/the-thu-vien"
-                  className="px-space-md py-2.5 font-title-sm text-title-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent flex items-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-[18px]">badge</span>
-                  <span>Sách đang mượn & Thẻ ID</span>
-                </Link>
-                <Link
-                  href="/the-thu-vien/dat-truoc"
-                  className="px-space-md py-2.5 font-title-sm text-title-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent flex items-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-[18px]">event_seat</span>
-                  <span>Đặt trước của tôi</span>
-                </Link>
-                <Link
-                  href="/the-thu-vien/da-luu"
-                  className="px-space-md py-2.5 font-title-sm text-title-sm text-secondary font-bold border-b-2 border-secondary bg-surface-container-lowest/80 rounded-t-xl flex items-center gap-1.5 shadow-xs"
-                >
-                  <span className="material-symbols-outlined text-[18px]">bookmark</span>
-                  <span>Sách đã lưu ({savedBooks.length})</span>
-                </Link>
-                <Link
-                  href="/the-thu-vien/lich-su"
-                  className="px-space-md py-2.5 font-title-sm text-title-sm text-on-surface-variant hover:text-primary transition-colors border-b-2 border-transparent flex items-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-[18px]">history</span>
-                  <span>Lịch sử mượn trả</span>
-                </Link>
-              </div>
+            {/* Sub-Navigation Tabs */}
+            <div className="w-full">
+              <PatronNavTabs />
+            </div>
             </div>
           </div>
         </section>

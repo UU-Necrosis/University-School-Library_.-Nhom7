@@ -6,6 +6,12 @@ export const metadata: Metadata = {
   title: "UniLibrary - Cổng Tri Thức & Tài Nguyên Nghiên Cứu Đại Học",
   description: "Hệ thống Thư viện số & Trung tâm Học liệu Đại học Quốc gia. Khám phá các nguồn tài liệu học thuật chất lượng cao phục vụ đào tạo và nghiên cứu chuẩn quốc tế.",
   keywords: "UniLibrary, Thư viện đại học, Cổng tri thức, Nghiên cứu, Luận văn, Sách in, Mượn sách trực tuyến",
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icon.svg", type: "image/svg+xml" }
+    ],
+  },
 };
 
 export default function RootLayout({
