@@ -1,63 +1,75 @@
 ![UniLibrary Screenshot](https://i.postimg.cc/SKc6N9jd/puppet-tea.gif)
 
+
 ![GitHub Release](https://img.shields.io/github/v/release/UU-Necrosis/University-School-Library_.-Nhom7?style=plastic&color=97ca00&link=https%3A%2F%2Fgithub.com%2FUU-Necrosis%2FUniversity-School-Library_.-Nhom7%2Freleases)
-# Ứng dụng Quản lý Thư viện UniLibrary
-    Kho dữ liệu quản lý này nhằm hỗ trợ sắp xếp và xử lý:
+# UniLibrary Library Management Application
 
-- Người dùng/độc giả.
+This management repository helps organize and handle:
 
-- Đầu sách.
-- Các bản sao vật lý của từng đầu sách.
-- Việc mượn và trả sách.
-- Hạn mức mượn của từng loại độc giả.
-- Đặt trước sách.
-- Hàng đợi đặt trước khi nhiều người cùng muốn một đầu sách.
-- Theo dõi trạng thái sách.
-- Quản lý quá trình trả sách và quá hạn.
+- Users/readers
+- Book titles
+- Physical copies of each book title
+- Borrowing and returning books
+- Borrowing limits for each reader type
+- Book reservations
+- Reservation queues when multiple people want the same title
+- Book status tracking
+- Return and overdue management
 
 ---
-    Yêu cầu tối thiểu:
-    - Hệ điều hành Windows 7 hoặc mới hơn.
+
+**Minimum requirements:**
+- Windows 7 or later
+
 ---
-### Các tính năng chính
 
-- Quản lý độc giả
-    - Thêm, sửa, xóa và xem thông tin độc giả
-    - Phân loại độc giả theo từng loại
-    - Quản lý hạn mức số sách được phép mượn
+### Key Features
 
-- Quản lý đầu sách
-    - Thêm, sửa, xóa và tìm kiếm đầu sách.
-    - Quản lý thông tin sách như tên sách, tác giả, thể loại, nhà xuất bản...
-    - Theo dõi số lượng bản sao của từng đầu sách.
-- Quản lý bản sao sách
-    - Quản lý từng bản sao vật lý của một đầu sách.
-    - Theo dõi mã bản sao và trạng thái hiện tại.
-    - Cập nhật trạng thái sách: Có sẵn, Đang được mượn, Đã đặt trước, Quá hạn, Mất/Hỏng.
-- Quản lý mượn và trả sách
-    - Lập phiếu mượn sách cho độc giả.
-    - Kiểm tra điều kiện và hạn mức mượn trước khi cho mượn.
-    - Ghi nhận ngày mượn và hạn trả.
-    - Xử lý trả sách và cập nhật trạng thái bản sao.
-- Quản lý quá hạn
-    - Kiểm tra các sách đã quá hạn trả.
-    - Theo dõi số ngày quá hạn.
-    - Ghi nhận và quản lý các trường hợp trả sách trễ.
-- Đặt trước sách
-    - Cho phép độc giả đặt trước một đầu sách khi sách không còn bản sao khả dụng.
-    - Quản lý danh sách độc giả đang chờ đặt trước.
-    - Xử lý hàng đợi đặt trước theo thứ tự khi sách được trả lại.
-- Theo dõi trạng thái sách
-    - Hiển thị trạng thái của từng bản sao sách theo thời gian thực.
-    - Xác định sách đang có sẵn, đang được mượn, đã đặt trước hoặc gặp vấn đề.
-- Tìm kiếm và tra cứu
-    - Tìm kiếm độc giả.
-    - Tìm kiếm đầu sách.
-    - Tra cứu các bản sao của một đầu sách.
-    - Kiểm tra tình trạng mượn/trả và đặt trước.
+- **Reader management**
+    - Add, edit, delete, and view reader information
+    - Categorize readers by type
+    - Manage the number of books each reader may borrow
 
-## Creadits:
+- **Book title management**
+    - Add, edit, delete, and search book titles
+    - Manage book details such as title, author, genre, publisher, etc.
+    - Track the number of copies of each title
+
+- **Book copy management**
+    - Manage each physical copy of a book title
+    - Track each copy's ID and current status
+    - Update book status: Available, Borrowed, Reserved, Overdue, Lost/Damaged
+
+- **Borrowing and returning**
+    - Create borrowing slips for readers
+    - Check eligibility and borrowing limits before lending
+    - Record the borrow date and due date
+    - Process returns and update copy status
+
+- **Overdue management**
+    - Check for books past their due date
+    - Track the number of overdue days
+    - Record and manage late returns
+
+- **Book reservations**
+    - Let readers reserve a title when no copies are available
+    - Manage the list of readers waiting in the reservation queue
+    - Process the queue in order when a book is returned
+
+- **Book status tracking**
+    - Display the status of each book copy in real time
+    - Identify whether a book is available, borrowed, reserved, or has an issue
+
+- **Search and lookup**
+    - Search for readers
+    - Search for book titles
+    - Look up the copies of a title
+    - Check borrowing/returning and reservation status
+
+
+## Credits
 - Đặng Hoàng Phúc - 2506022003
 - Cao Văn Huy - 2506022021
 - Nguyễn Mậu Đại - 2506022007
-##### Tuyên bố miễn trừ trách nhiệm: Các tài nguyên được sử dụng trong ứng dụng này hoàn toàn không được chứng thực bởi các chủ sở hữu tương ứng.
+
+##### Disclaimer: The resources used in this application are not endorsed by their respective owners.
